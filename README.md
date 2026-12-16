@@ -297,11 +297,12 @@ Register `{LUDASH_BASE_URL}/api/auth/oidc/callback` with your provider. Configur
 
 ### Header authentication
 
-Behind a reverse proxy that authenticates users itself, such as a [LemonLDAP::NG](https://lemonldap-ng.org) handler, Ludash can sign users in from a header carrying the username. It only accepts accounts that already exist (none are created), uses the account's role, and is off unless both required variables are set. Invalid values stop startup.
+Behind a reverse proxy that authenticates users itself, such as a [LemonLDAP::NG](https://lemonldap-ng.org) handler, Ludash can sign users in from two headers carrying the username and the email. It only accepts existing local accounts (none are created, and SSO accounts never match), uses the account's role, and is off unless both required variables are set. Invalid values stop startup.
 
 | Variable | Notes |
 | --- | --- |
-| `LUDASH_HEADER_AUTH_USER_HEADER` | Name of the header with the username, for example `Auth-User`. Enables the feature. |
+| `LUDASH_HEADER_AUTH_USER_HEADER` | Name of the header with the username, for example `Auth-User` (`buzzz`). Enables the feature. |
+| `LUDASH_HEADER_AUTH_EMAIL_HEADER` | Required with the username header. Name of the header with the email, for example `Auth-Mail` (`buzzz@gci.it`). Local usernames must be the full email: the account is looked up by this value, and the username header must equal the part before the `@` (case-insensitive). |
 | `LUDASH_HEADER_AUTH_TRUSTED_PROXIES` | Required. Comma-separated IP addresses or CIDR ranges of the proxies allowed to send the header (`10.0.0.5, 172.18.0.0/16`). Ranges covering every address are refused. |
 | `LUDASH_HEADER_AUTH_LOGOUT_URL` | Optional. Where **Sign out** sends the user, such as the proxy's logout page. Without it, signing out signs the user straight back in. |
 
