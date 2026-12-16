@@ -22,7 +22,6 @@ import {
  * accounts that already exist.
  */
 export const HEADER_AUTH_USER_HEADER_ENV = "LUDASH_HEADER_AUTH_USER_HEADER";
-export const HEADER_AUTH_EMAIL_HEADER_ENV = "LUDASH_HEADER_AUTH_EMAIL_HEADER";
 export const HEADER_AUTH_TRUSTED_PROXIES_ENV = "LUDASH_HEADER_AUTH_TRUSTED_PROXIES";
 export const HEADER_AUTH_LOGOUT_URL_ENV = "LUDASH_HEADER_AUTH_LOGOUT_URL";
 
@@ -33,8 +32,6 @@ const HEADER_NAME_PATTERN = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
 export interface HeaderAuthConfig {
   /** Lower-case name of the header that carries the username. */
   userHeader: string;
-  /** Lower-case name of the header that carries the email, which is the local username. */
-  emailHeader: string;
   trustedProxies: BlockList;
   trustedProxyList: string[];
   logoutUrl: string | null;
@@ -104,12 +101,11 @@ export function parseTrustedProxies(value: string): { list: BlockList; entries: 
 /** Reads and validates the header authentication environment. Throws on invalid values. */
 export function loadHeaderAuthConfig(): HeaderAuthConfig | null {
   const userHeader = readEnv(HEADER_AUTH_USER_HEADER_ENV);
-  const emailHeader = readEnv(HEADER_AUTH_EMAIL_HEADER_ENV);
   const proxies = readEnv(HEADER_AUTH_TRUSTED_PROXIES_ENV);
   const logoutUrl = readEnv(HEADER_AUTH_LOGOUT_URL_ENV);
 
   if (!userHeader) {
-    if (proxies || logoutUrl || emailHeader) {
+    if (proxies || logoutUrl) {
       throw new Error(
         `Configuration error: ${HEADER_AUTH_USER_HEADER_ENV} must be set to use header authentication.`,
       );
@@ -118,14 +114,6 @@ export function loadHeaderAuthConfig(): HeaderAuthConfig | null {
   }
   if (!HEADER_NAME_PATTERN.test(userHeader)) {
     throw configError(HEADER_AUTH_USER_HEADER_ENV, `must be a valid HTTP header name (got "${userHeader}").`);
-  }
-  if (!emailHeader) {
-    throw new Error(
-      `Configuration error: ${HEADER_AUTH_EMAIL_HEADER_ENV} is required when ${HEADER_AUTH_USER_HEADER_ENV} is set.`,
-    );
-  }
-  if (!HEADER_NAME_PATTERN.test(emailHeader)) {
-    throw configError(HEADER_AUTH_EMAIL_HEADER_ENV, `must be a valid HTTP header name (got "${emailHeader}").`);
   }
   if (!proxies) {
     throw new Error(
@@ -148,7 +136,6 @@ export function loadHeaderAuthConfig(): HeaderAuthConfig | null {
 
   return {
     userHeader: userHeader.toLowerCase(),
-    emailHeader: emailHeader.toLowerCase(),
     trustedProxies: list,
     trustedProxyList: entries,
     logoutUrl: logoutUrl ?? null,
@@ -204,26 +191,6 @@ function readHeaderValue(c: Context, header: string): string | null {
 }
 
 /**
- * The local username the proxy vouches for: the email (local usernames carry
- * the domain, such as buzzz@gci.it). The username header must be present and
- * match the part before the @, so a proxy mapping error cannot pick an account.
- */
-function readHeaderIdentity(c: Context, config: HeaderAuthConfig): string | null {
-  const email = readHeaderValue(c, config.emailHeader);
-  const name = readHeaderValue(c, config.userHeader);
-  if (!email || !name) return null;
-  const at = email.indexOf("@");
-  if (at < 1 || at !== email.lastIndexOf("@") || at === email.length - 1) return null;
-  if (email.slice(0, at).toLowerCase() !== name.toLowerCase()) {
-    logger.warn("Header authentication refused: username and email headers disagree", {
-      username: name.slice(0, 64),
-    });
-    return null;
-  }
-  return email;
-}
-
-/**
  * Signs the user named by the proxy header in with an ordinary session cookie,
  * so everything downstream keeps working unchanged. The header stays
  * authoritative: a header session ends as soon as the proxy stops vouching for
@@ -237,7 +204,7 @@ export const headerAuthMiddleware = createMiddleware(async (c, next) => {
   if (c.req.header("authorization")?.startsWith("Bearer ")) return next();
 
   const trusted = isTrustedHeaderAuthPeer(c);
-  const headerUsername = trusted ? readHeaderIdentity(c, config) : null;
+  const headerUsername = trusted ? readHeaderValue(c, config.userHeader) : null;
   const token = getSessionToken(c);
   const existing = token ? await verifySessionToken(token) : null;
   const isWebSocketUpgrade = c.req.header("upgrade")?.toLowerCase() === "websocket";
