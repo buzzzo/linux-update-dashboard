@@ -7,6 +7,7 @@ import { initDatabase, closeDatabase, getDb } from "./db";
 import { users } from "./db/schema";
 import { initEncryptor } from "./security";
 import { initSession } from "./auth/session";
+import { initHeaderAuth } from "./auth/header-auth";
 import { configureOidcFromSettings, getOidcPolicy } from "./auth/oidc";
 import {
   getManagedAuthSettings,
@@ -44,6 +45,15 @@ if (!hasConfiguredBaseUrl()) {
 // Validate environment overrides before touching any state.
 getWatchtowerImage();
 initAuthConfig();
+{
+  const headerAuth = initHeaderAuth();
+  if (headerAuth) {
+    logger.info("Header authentication enabled", {
+      header: headerAuth.userHeader,
+      trustedProxies: headerAuth.trustedProxyList.join(", "),
+    });
+  }
+}
 {
   const managedAuthSettings = Object.values(getManagedAuthSettings());
   if (managedAuthSettings.length > 0) {

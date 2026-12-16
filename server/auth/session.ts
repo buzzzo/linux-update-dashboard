@@ -29,7 +29,7 @@ export interface SessionData {
   userId: number;
   username: string;
   role: UserRole;
-  authMethod?: "password" | "passkey" | "oidc";
+  authMethod?: "password" | "passkey" | "oidc" | "header";
   sessionVersion?: number;
   issuedAt?: number;
   /** Set while a password session waits for the password an administrator chose to be replaced. */
@@ -103,8 +103,10 @@ export async function createSession(
     .get();
   renewTelegramLinks(userId, authMethod === "oidc" && isLinkedAccount(user) ? "oidc" : "local");
   const sessionVersion = user?.sessionVersion ?? 0;
+  // Header sessions follow the proxy's own session, which the header check
+  // re-validates on every request; the short lifetime only bounds stale cookies.
   const lifetime =
-    authMethod === "oidc" ? OIDC_SESSION_LIFETIME : SESSION_LIFETIME;
+    authMethod === "oidc" || authMethod === "header" ? OIDC_SESSION_LIFETIME : SESSION_LIFETIME;
   // Without a provider session ID, back-channel logout can only match this
   // session by its identity's logout version.
   const oidcLogoutVersion =
@@ -147,7 +149,20 @@ export async function getSession(c: Context): Promise<SessionData | null> {
   return token ? verifySessionToken(token) : null;
 }
 
+const SESSION_TOKEN_OVERRIDE_KEY = "sessionTokenOverride";
+type OverrideContext = Context<{ Variables: Record<string, unknown> }>;
+
+/**
+ * Replaces the session token for the rest of this request: a token just issued
+ * for it, or null to ignore the cookie (header authentication ended it).
+ */
+export function setSessionTokenOverride(c: Context, token: string | null): void {
+  (c as OverrideContext).set(SESSION_TOKEN_OVERRIDE_KEY, token);
+}
+
 export function getSessionToken(c: Context): string | undefined {
+  const override = (c as OverrideContext).get(SESSION_TOKEN_OVERRIDE_KEY);
+  if (override !== undefined) return typeof override === "string" ? override : undefined;
   return getCookie(c, SESSION_COOKIE) || undefined;
 }
 
@@ -294,12 +309,12 @@ function isOidcSessionLoggedOut(
 export async function refreshSessionIfNeeded(c: Context): Promise<string | null> {
   if (!_secret) return null;
 
-  const token = getCookie(c, SESSION_COOKIE);
+  const token = getSessionToken(c);
   if (!token) return null;
 
   try {
     const { payload } = await jwtVerify(token, _secret);
-    if (payload.authMethod === "oidc") return null;
+    if (payload.authMethod === "oidc" || payload.authMethod === "header") return null;
     const iat = payload.iat;
     if (!iat) return null;
     const userId = payload.userId as number;

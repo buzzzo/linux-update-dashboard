@@ -295,6 +295,30 @@ Register `{LUDASH_BASE_URL}/api/auth/oidc/callback` with your provider. Configur
 | Back-channel logout | Register `{LUDASH_BASE_URL}/api/auth/oidc/backchannel-logout`. The provider must reach this URL and send a signed logout token. |
 | Automatic SSO | Requires password login to be disabled. Visit `/login?local=1` to bypass the redirect and use a passkey. |
 
+### Header authentication
+
+Behind a reverse proxy that authenticates users itself, such as a [LemonLDAP::NG](https://lemonldap-ng.org) handler, Ludash can sign users in from a header carrying the username. It only accepts accounts that already exist (none are created), uses the account's role, and is off unless both required variables are set. Invalid values stop startup.
+
+| Variable | Notes |
+| --- | --- |
+| `LUDASH_HEADER_AUTH_USER_HEADER` | Name of the header with the username, for example `Auth-User`. Enables the feature. |
+| `LUDASH_HEADER_AUTH_TRUSTED_PROXIES` | Required. Comma-separated IP addresses or CIDR ranges of the proxies allowed to send the header (`10.0.0.5, 172.18.0.0/16`). Ranges covering every address are refused. |
+| `LUDASH_HEADER_AUTH_LOGOUT_URL` | Optional. Where **Sign out** sends the user, such as the proxy's logout page. Without it, signing out signs the user straight back in. |
+
+How it behaves:
+
+- The header counts only when the TCP connection comes from a trusted proxy. `X-Forwarded-For` is never used for this decision.
+- A header session lasts as long as the proxy keeps forwarding the same username. If the header disappears or names someone else, the session ends or switches.
+- The proxy's authentication replaces the local password, TOTP, and passkey. Header sessions cannot change local credentials.
+- Disabled accounts and unknown usernames are refused (logged as warnings). The login page still works for other methods.
+- API tokens (`Authorization: Bearer`) are unaffected.
+
+**Secure the deployment.** Anyone who can connect from a trusted address can impersonate any user.
+
+- The proxy must overwrite the header on every request (`proxy_set_header Auth-User $upstream_http_auth_user;` in nginx, `RequestHeader set Auth-User %{...}` in Apache), so clients cannot supply their own.
+- Publish the container port only to the proxy: `127.0.0.1:3001:3001`, or an internal Docker network. With Docker's port publishing, every client may appear to come from the bridge gateway address; never list that address as trusted while the port is reachable from outside.
+- Also set `LUDASH_TRUST_PROXY=true` and `LUDASH_BASE_URL` to the public HTTPS URL.
+
 ### API tokens
 
 Create tokens in **Settings > API Tokens**. Grant only the [permissions](API.md#token-permissions) the integration needs. **Protect tokens that can add or edit systems like administrator passwords.** They can direct stored SSH credentials to another host.

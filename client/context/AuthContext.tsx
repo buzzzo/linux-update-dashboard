@@ -26,7 +26,7 @@ interface User {
   userId: number;
   username: string;
   role?: UserRole;
-  authMethod?: "password" | "passkey" | "oidc";
+  authMethod?: "password" | "passkey" | "oidc" | "header";
   /** Set until the user replaces a password an administrator chose. */
   passwordChangeRequired?: boolean;
 }

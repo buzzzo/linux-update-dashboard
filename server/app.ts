@@ -7,6 +7,7 @@ import { createMiddleware } from "hono/factory";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { upgradeWebSocket } from "@hono/node-server";
 import { authMiddleware } from "./middleware/auth";
+import { headerAuthMiddleware } from "./auth/header-auth";
 import { BACKUP_RESTORE_UPLOAD_PATH, MAX_BACKUP_UPLOAD_BYTES } from "../shared/backup";
 import { csrfMiddleware } from "./middleware/csrf";
 import { isRestoring } from "./services/backup-service";
@@ -129,6 +130,10 @@ export function createApp() {
 
   // CSRF protection for all API routes (safe methods are exempt)
   app.use("/api/*", csrfMiddleware);
+
+  // Header authentication (reverse proxy such as LemonLDAP::NG) mints the
+  // session before the auth middleware looks for one.
+  app.use("/api/*", headerAuthMiddleware);
 
   // Auth middleware for API routes
   app.use("/api/*", authMiddleware);

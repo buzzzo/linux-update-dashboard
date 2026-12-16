@@ -29,6 +29,7 @@ import {
 import * as wa from "../auth/webauthn";
 import { issueWebAuthnChallenge, consumeWebAuthnChallenge } from "../auth/webauthn-challenge";
 import * as oidc from "../auth/oidc";
+import { getHeaderAuthConfig } from "../auth/header-auth";
 import {
   getOidcAutoLoginState,
   hasOidcSettings,
@@ -793,6 +794,13 @@ auth.post("/logout", async (c) => {
         `OIDC end-session URL could not be built; logging out locally: ${e instanceof Error ? e.message : String(e)}`,
       );
     }
+  }
+
+  // Header sessions would be minted again by the next request, so send the
+  // user to the proxy's own logout page when one is configured.
+  if (session?.authMethod === "header") {
+    const logoutUrl = getHeaderAuthConfig()?.logoutUrl;
+    if (logoutUrl) return c.json({ status: "ok", redirectUrl: logoutUrl });
   }
 
   return c.json({ status: "ok" });
