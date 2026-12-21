@@ -225,7 +225,7 @@ describe("email provider sending", () => {
     expect(sentMail?.subject).toBe("⚠️ Updates");
     expect(sentMail?.priority).toBe("high");
     expect(typeof sentMail?.html).toBe("string");
-    expect(String(sentMail?.html)).toContain(">Open LUD<");
+    expect(String(sentMail?.html)).toContain(">Open LuDash<");
     expect(sentMail?.headers).toEqual({
       Importance: "high",
       "X-Priority": "1",

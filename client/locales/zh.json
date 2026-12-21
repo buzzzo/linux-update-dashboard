@@ -1854,7 +1854,7 @@
   "server.notifications.email.current": "当前",
   "server.notifications.email.available": "可用",
   "server.notifications.email.sentBy": "发送自 {appName}",
-  "server.notifications.link.openLud": "打开 LUD",
+  "server.notifications.link.openLud": "打开 LuDash",
   "server.notifications.link.openRelease": "打开发布",
   "server.notifications.link.openRepo": "打开仓库",
   "server.notifications.test.body": "这是来自 {appName} 的测试通知。",

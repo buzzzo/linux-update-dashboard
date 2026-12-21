@@ -1854,7 +1854,7 @@
   "server.notifications.email.current": "वर्तमान",
   "server.notifications.email.available": "उपलब्ध",
   "server.notifications.email.sentBy": "{appName} द्वारा भेजा गया",
-  "server.notifications.link.openLud": "LUD खोलें",
+  "server.notifications.link.openLud": "LuDash खोलें",
   "server.notifications.link.openRelease": "release खोलें",
   "server.notifications.link.openRepo": "repo खोलें",
   "server.notifications.test.body": "यह {appName} से एक परीक्षण सूचना है.",

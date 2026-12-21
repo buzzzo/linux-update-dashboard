@@ -223,7 +223,7 @@ describe("ntfy provider sending", () => {
       expect(result.success).toBe(true);
       expect(new Headers(requestHeaders).get("Click")).toBe("https://dashboard.example.com/");
       expect(new Headers(requestHeaders).get("Actions")).toBe(
-        "view, Open LUD, https://dashboard.example.com/"
+        "view, Open LuDash, https://dashboard.example.com/"
       );
     } finally {
       if (previousBaseUrl === undefined) delete process.env.LUDASH_BASE_URL;

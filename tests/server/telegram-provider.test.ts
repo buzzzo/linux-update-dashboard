@@ -182,7 +182,7 @@ describe("telegram provider sending", () => {
       expect(parsedBody.parse_mode).toBe("HTML");
       expect(parsedBody.text).toBe("<b>📦 Updates</b>\n\n2 packages");
       expect(parsedBody.reply_markup?.inline_keyboard?.[0]?.[0]).toEqual({
-        text: "Open LUD",
+        text: "Open LuDash",
         url: "https://dashboard.example.com/",
       });
     } finally {

@@ -113,7 +113,7 @@ function escapeHtml(text: string): string {
     .replaceAll(">", "&gt;");
 }
 
-const BRAND = "#1d4ed8";
+const BRAND = "#111827"; // LuDash default dark sidebar
 const TH = "padding:8px 12px;text-align:left;background:#f3f4f6;border-bottom:2px solid #e5e7eb;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;";
 const TD = "padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;";
 

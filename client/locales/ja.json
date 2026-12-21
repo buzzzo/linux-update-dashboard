@@ -1854,7 +1854,7 @@
   "server.notifications.email.current": "現在",
   "server.notifications.email.available": "利用可能",
   "server.notifications.email.sentBy": "送信元: {appName}",
-  "server.notifications.link.openLud": "開く LUD",
+  "server.notifications.link.openLud": "開く LuDash",
   "server.notifications.link.openRelease": "リリースを開く",
   "server.notifications.link.openRepo": "リポジトリを開く",
   "server.notifications.test.body": "これは {appName} からのテスト通知です。",

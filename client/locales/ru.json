@@ -1854,7 +1854,7 @@
   "server.notifications.email.current": "Текущая",
   "server.notifications.email.available": "Доступна",
   "server.notifications.email.sentBy": "Отправлено: {appName}",
-  "server.notifications.link.openLud": "Открыть LUD",
+  "server.notifications.link.openLud": "Открыть LuDash",
   "server.notifications.link.openRelease": "Открыть релиз",
   "server.notifications.link.openRepo": "Открыть репозиторий",
   "server.notifications.test.body": "Это тестовое уведомление от {appName}.",

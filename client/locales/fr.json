@@ -1854,7 +1854,7 @@
   "server.notifications.email.current": "Actuelle",
   "server.notifications.email.available": "Disponible",
   "server.notifications.email.sentBy": "Envoyé par {appName}",
-  "server.notifications.link.openLud": "Ouvrir LUD",
+  "server.notifications.link.openLud": "Ouvrir LuDash",
   "server.notifications.link.openRelease": "Ouvrir la version",
   "server.notifications.link.openRepo": "Ouvrir le dépôt",
   "server.notifications.test.body": "Ceci est une notification de test de {appName}.",

@@ -1854,7 +1854,7 @@
   "server.notifications.email.current": "الحالي",
   "server.notifications.email.available": "المتاح",
   "server.notifications.email.sentBy": "أُرسل بواسطة {appName}",
-  "server.notifications.link.openLud": "فتح LUD",
+  "server.notifications.link.openLud": "فتح LuDash",
   "server.notifications.link.openRelease": "فتح الإصدار",
   "server.notifications.link.openRepo": "فتح المستودع",
   "server.notifications.test.body": "هذا إشعار اختباري من {appName}.",
