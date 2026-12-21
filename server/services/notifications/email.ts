@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import nodemailer from "nodemailer";
+import { getServerTranslator } from "../i18n";
+import { getAppLogoJpeg, getAppName } from "../branding-service";
 import type { NotificationPayload, NotificationResult } from "./types";
 import { getEncryptor } from "../../security";
 import { createFlatProvider } from "./flat-provider";
@@ -110,37 +113,106 @@ function escapeHtml(text: string): string {
     .replaceAll(">", "&gt;");
 }
 
-// Event bodies are blank-line separated sections with one entry per line
-// (e.g. "system: N updates"), so each section is rendered as a bullet list.
-function buildEmailBodySections(payload: NotificationPayload): string[] {
-  const asList = (payload.event?.eventTypes.length ?? 0) > 0;
-  return payload.body
-    .split(/\n\s*\n/)
-    .map((section) => section.split("\n").map((line) => line.trim()).filter(Boolean))
-    .filter((lines) => lines.length > 0)
-    .map((lines) => {
-      const escaped = lines.map(escapeHtml);
-      if (!asList) {
-        return `<p style="margin:0 0 20px;">${escaped.join("<br>\n")}</p>`;
-      }
-      return [
-        "<ul style=\"margin:0 0 20px;padding-left:20px;\">",
-        ...escaped.map((line) => `<li>${line}</li>`),
-        "</ul>",
-      ].join("\n");
-    });
+const BRAND = "#1d4ed8";
+const TH = "padding:8px 12px;text-align:left;background:#f3f4f6;border-bottom:2px solid #e5e7eb;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;";
+const TD = "padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;";
+
+function table(headers: string[], rows: string[][], numeric = false): string {
+  const num = (i: number) => (numeric && i > 0 ? "text-align:right;" : "");
+  return [
+    "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin:0 0 24px;border:1px solid #e5e7eb;\">",
+    `<tr>${headers.map((h, i) => `<th style="${TH}${num(i)}">${h}</th>`).join("")}</tr>`,
+    ...rows.map((r) => `<tr>${r.map((c, i) => `<td style="${TD}${num(i)}">${c}</td>`).join("")}</tr>`),
+    "</table>",
+  ].join("\n");
 }
 
-function buildEmailHtmlBody(payload: NotificationPayload): string {
+const heading = (text: string) =>
+  `<h3 style="margin:0 0 8px;font-size:15px;color:#111827;">${text}</h3>`;
+
+// Structured events render as tables; anything else (tests, plain bodies) as paragraphs.
+function buildEmailBodySections(payload: NotificationPayload): string[] {
+  const e = payload.event;
+  const t = getServerTranslator();
+  if ((e?.eventTypes.length ?? 0) === 0) {
+    return payload.body
+      .split(/\n\s*\n/)
+      .map((section) => section.split("\n").map((l) => l.trim()).filter(Boolean))
+      .filter((lines) => lines.length > 0)
+      .map((lines) => `<p style="margin:0 0 20px;">${lines.map(escapeHtml).join("<br>\n")}</p>`);
+  }
+
+  const out: string[] = [];
+  if (e.updates.length > 0) {
+    out.push(heading(t("server.notifications.email.hostsToUpdate")), table(
+      [t("server.notifications.email.host"), t("server.notifications.email.updates"), t("server.notifications.email.security"), t("server.notifications.email.keptBack")],
+      e.updates.map((u) => [
+        escapeHtml(u.systemName),
+        String(u.updateCount),
+        u.securityCount > 0 ? `<strong style="color:#b91c1c;">${u.securityCount}</strong>` : "0",
+        String(u.keptBackCount),
+      ]),
+      true,
+    ));
+  }
+  if (e.unreachable.length > 0) {
+    out.push(heading(t("server.notifications.email.unreachableHosts")), table(
+      [t("server.notifications.email.host")], e.unreachable.map((u) => [escapeHtml(u.systemName)]),
+    ));
+  }
+  if (e.rebootRequired?.length) {
+    out.push(heading(t("server.notifications.email.rebootRequired")), table(
+      [t("server.notifications.email.host"), t("server.notifications.email.packages")],
+      e.rebootRequired.map((r) => [escapeHtml(r.systemName), escapeHtml(r.packages.join(", ")) || "&ndash;"]),
+    ));
+  }
+  if (e.appUpdate) {
+    out.push(heading(t("server.notifications.email.appUpdate")), table(
+      [t("server.notifications.email.current"), t("server.notifications.email.available")],
+      [[escapeHtml(e.appUpdate.currentVersion ?? "-"), escapeHtml(e.appUpdate.remoteVersion)]],
+    ));
+  }
+  return out;
+}
+
+const LOGO_CID = "app-logo@ludash";
+
+// Mail clients don't render SVG: use the custom JPEG rendition, else the bundled PNG.
+function loadEmailLogo(): { content: Buffer; contentType: string } | null {
+  try {
+    const custom = getAppLogoJpeg();
+    if (custom) return { content: custom.data, contentType: "image/jpeg" };
+  } catch {
+    // no database: fall through to the bundled logo
+  }
+  try {
+    return { content: readFileSync("assets/logo.png"), contentType: "image/png" };
+  } catch {
+    return null;
+  }
+}
+
+function buildEmailHtmlBody(payload: NotificationPayload, hasLogo = false): string {
   const title = escapeHtml(decorateNotificationTitle(payload));
+  const appName = escapeHtml(getAppName());
+  const t = getServerTranslator();
   const actionUrl = escapeHtml(resolveNotificationLinkUrl(payload));
   const actionLabel = escapeHtml(resolveNotificationLinkLabel(payload));
+  const logo = hasLogo
+    ? `<img src="cid:${LOGO_CID}" alt="" width="36" height="36" style="vertical-align:middle;margin-right:12px;border:0;">`
+    : "";
 
   return [
-    "<div style=\"font-family:Arial,sans-serif;line-height:1.5;color:#111827;\">",
-    `<p style="margin:0 0 16px;"><strong>${title}</strong></p>`,
+    "<div style=\"background:#f3f4f6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;line-height:1.5;color:#111827;\">",
+    "<table role=\"presentation\" align=\"center\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;border-collapse:separate;\">",
+    `<tr><td style="background:${BRAND};padding:16px 24px;color:#ffffff;font-size:18px;font-weight:bold;">${logo}${appName}</td></tr>`,
+    "<tr><td style=\"padding:24px;\">",
+    `<p style="margin:0 0 20px;font-size:18px;"><strong>${title}</strong></p>`,
     ...buildEmailBodySections(payload),
-    `<p style="margin:0;"><a href="${actionUrl}" style="display:inline-block;padding:10px 16px;background:#111827;color:#ffffff;text-decoration:none;border-radius:8px;">${actionLabel}</a></p>`,
+    `<p style="margin:0;"><a href="${actionUrl}" style="display:inline-block;padding:10px 16px;background:${BRAND};color:#ffffff;text-decoration:none;border-radius:6px;">${actionLabel}</a></p>`,
+    "</td></tr>",
+    `<tr><td style="padding:12px 24px;background:#f9fafb;color:#6b7280;font-size:12px;">${escapeHtml(t("server.notifications.email.sentBy", { appName: getAppName() }))}</td></tr>`,
+    "</table>",
     "</div>",
   ].join("\n");
 }
@@ -232,12 +304,15 @@ export const emailProvider = createFlatProvider({
       ? `${payload.body}\n\n${resolveNotificationLinkLabel(payload)}: ${resolveNotificationLinkUrl(payload)}`
       : payload.body;
 
+    const logo = textOnly ? null : loadEmailLogo();
+
     await transport.sendMail({
       from: config.smtpFrom,
       to: recipients,
       subject: subjectPrefix ? `${subjectPrefix} ${title}` : title,
       text,
-      html: textOnly ? undefined : buildEmailHtmlBody(payload),
+      html: textOnly ? undefined : buildEmailHtmlBody(payload, !!logo),
+      attachments: logo ? [{ ...logo, filename: "logo", cid: LOGO_CID }] : undefined,
       priority: importance.mailPriority,
       headers: {
         Importance: importance.importanceHeader,

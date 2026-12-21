@@ -287,8 +287,8 @@ describe("email provider sending", () => {
       "https://github.com/TheDuffman85/linux-update-dashboard/releases/tag/2026.3.2"
     );
   });
-  test("renders event sections as bullet lists with readable HTML line breaks", async () => {
-    let sentMail: Record<string, unknown> | undefined;
+  test("renders hosts to update as an HTML table with the logo attached", async () => {
+    let sentMail: Record<string, any> | undefined;
     (nodemailer as any).createTransport = () => ({
       sendMail: async (mailOptions: Record<string, unknown>) => {
         sentMail = mailOptions;
@@ -297,8 +297,20 @@ describe("email provider sending", () => {
 
     const body = "web-01: 3 updates\ndb-01: 5 updates (1 security)\n\nbackup-01: unreachable";
     const base = makeNotificationPayload({ title: "8 updates available", body });
+    const update = { systemId: 1, previouslyReachable: true, nowUnreachable: false };
     await emailProvider.send(
-      { ...base, event: { ...base.event!, eventTypes: ["updates", "unreachable"] } },
+      {
+        ...base,
+        event: {
+          ...base.event!,
+          eventTypes: ["updates", "unreachable"],
+          updates: [
+            { ...update, systemName: "web-01", updateCount: 3, securityCount: 0, keptBackCount: 0 },
+            { ...update, systemName: "db<01>", updateCount: 5, securityCount: 1, keptBackCount: 0 },
+          ],
+          unreachable: [{ systemId: 3, systemName: "backup-01" }],
+        },
+      },
       {
         smtpHost: "smtp.example.com",
         smtpFrom: "dashboard@example.com",
@@ -308,10 +320,13 @@ describe("email provider sending", () => {
 
     const html = String(sentMail?.html);
     expect(sentMail?.text).toBe(body);
-    expect(html).toContain("<li>web-01: 3 updates</li>\n<li>db-01: 5 updates (1 security)</li>\n</ul>");
-    expect(html).toContain("<li>backup-01: unreachable</li>");
-    expect(html.match(/<ul /g)).toHaveLength(2);
-    expect(html.split("\n").length).toBeGreaterThan(5);
+    expect(html).toContain("<th");
+    expect(html).toContain(">web-01</td>");
+    expect(html).toContain(">db&lt;01&gt;</td>");
+    expect(html).toContain(">backup-01</td>");
+    expect(html.match(/<table /g)).toHaveLength(3); // layout + 2 data tables
+    expect(html).toContain("cid:app-logo@ludash");
+    expect(sentMail?.attachments?.[0]?.cid).toBe("app-logo@ludash");
   });
 
   test("keeps non-event bodies as paragraphs and escapes HTML", async () => {
