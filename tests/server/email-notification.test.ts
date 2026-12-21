@@ -321,10 +321,11 @@ describe("email provider sending", () => {
     const html = String(sentMail?.html);
     expect(sentMail?.text).toBe(body);
     expect(html).toContain("<th");
-    expect(html).toContain(">web-01</td>");
-    expect(html).toContain(">db&lt;01&gt;</td>");
+    expect(html).toContain("<strong>web-01</strong>");
+    expect(html).toContain("<strong>db&lt;01&gt;</strong>");
+    expect(html).toContain("Security 1");
     expect(html).toContain(">backup-01</td>");
-    expect(html.match(/<th /g)).toHaveLength(5); // 4 update columns + 1 unreachable
+    expect(html.match(/<th /g)).toHaveLength(3); // 2 update columns + 1 unreachable
     expect(html).toContain("cid:app-logo@ludash");
     expect(sentMail?.attachments?.[0]?.cid).toBe("app-logo@ludash");
   });

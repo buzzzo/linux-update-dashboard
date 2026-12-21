@@ -144,14 +144,26 @@ function buildEmailBodySections(payload: NotificationPayload): string[] {
 
   const out: string[] = [];
   if (e.updates.length > 0) {
+    // Two columns only: four don't fit a phone. Security / kept back go under the host name,
+    // and the hosts with the most urgent updates come first.
+    const sorted = [...e.updates].sort((x, y) =>
+      y.securityCount - x.securityCount || y.updateCount - x.updateCount || x.systemName.localeCompare(y.systemName));
     out.push(heading(t("server.notifications.email.hostsToUpdate")), table(
-      [t("server.notifications.email.host"), t("server.notifications.email.updates"), t("server.notifications.email.security"), t("server.notifications.email.keptBack")],
-      e.updates.map((u) => [
-        escapeHtml(u.systemName),
-        String(u.updateCount),
-        u.securityCount > 0 ? `<strong style="color:#b91c1c;">${u.securityCount}</strong>` : "0",
-        String(u.keptBackCount),
-      ]),
+      [t("server.notifications.email.host"), t("server.notifications.email.updates")],
+      sorted.map((u) => {
+        const details = [
+          u.securityCount > 0
+            ? `<span class="sec" style="color:#b91c1c;font-weight:bold;">${escapeHtml(t("server.notifications.email.security"))} ${u.securityCount}</span>`
+            : "",
+          u.keptBackCount > 0
+            ? `<span class="mu" style="color:#6b7280;">${escapeHtml(t("server.notifications.email.keptBack"))} ${u.keptBackCount}</span>`
+            : "",
+        ].filter(Boolean).join(" &middot; ");
+        return [
+          `<strong>${escapeHtml(u.systemName)}</strong>${details ? `<br><span style="font-size:12px;">${details}</span>` : ""}`,
+          `<strong style="font-size:16px;">${u.updateCount}</strong>`,
+        ];
+      }),
       true,
     ));
   }
@@ -209,7 +221,7 @@ function buildEmailHtmlBody(payload: NotificationPayload, hasLogo = false): stri
     "<!DOCTYPE html><html><head><meta charset=\"utf-8\">",
     "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
     "<meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\">",
-    "<style>@media only screen and (max-width:480px){.px{padding-left:16px!important;padding-right:16px!important}.c{padding:6px 8px!important;font-size:13px!important}.h{font-size:11px!important}}@media (prefers-color-scheme:dark){.o{background:#0b0f19!important}.k{background:#161b26!important;color:#f3f4f6!important}.hd{background:#000000!important}.ft{background:#111827!important;color:#9ca3af!important}.h{background:#1f2937!important;color:#9ca3af!important;border-color:#374151!important}.c{border-color:#374151!important}.t{color:#f3f4f6!important}.btn{background:#f3f4f6!important}.btn a{color:#111827!important}}</style>",
+    "<style>@media only screen and (max-width:480px){.px{padding-left:16px!important;padding-right:16px!important}.c{padding:6px 8px!important;font-size:13px!important}.h{font-size:11px!important}}@media (prefers-color-scheme:dark){.o{background:#0b0f19!important}.k{background:#161b26!important;color:#f3f4f6!important}.hd{background:#000000!important}.ft{background:#111827!important;color:#9ca3af!important}.h{background:#1f2937!important;color:#9ca3af!important;border-color:#374151!important}.c{border-color:#374151!important}.t{color:#f3f4f6!important}.sec{color:#f87171!important}.mu{color:#9ca3af!important}.btn{background:#f3f4f6!important}.btn a{color:#111827!important}}</style>",
     "</head>",
     `<body style="margin:0;padding:0;background:#f3f4f6;${font}line-height:1.5;color:#111827;">`,
     "<table role=\"presentation\" class=\"o\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#f3f4f6\" style=\"background:#f3f4f6;\"><tr><td align=\"center\" style=\"padding:16px 8px;\">",
