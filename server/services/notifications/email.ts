@@ -114,21 +114,21 @@ function escapeHtml(text: string): string {
 }
 
 const BRAND = "#111827"; // LuDash default dark sidebar
-const TH = "padding:8px 12px;text-align:left;background:#f3f4f6;border-bottom:2px solid #e5e7eb;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;";
-const TD = "padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;";
+const TH = "word-break:break-word;padding:8px 12px;text-align:left;background:#f3f4f6;border-bottom:2px solid #e5e7eb;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;";
+const TD = "word-break:break-word;padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;";
 
 function table(headers: string[], rows: string[][], numeric = false): string {
   const num = (i: number) => (numeric && i > 0 ? "text-align:right;" : "");
   return [
     "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"border-collapse:collapse;margin:0 0 24px;border:1px solid #e5e7eb;\">",
-    `<tr>${headers.map((h, i) => `<th style="${TH}${num(i)}">${h}</th>`).join("")}</tr>`,
-    ...rows.map((r) => `<tr>${r.map((c, i) => `<td style="${TD}${num(i)}">${c}</td>`).join("")}</tr>`),
+    `<tr>${headers.map((h, i) => `<th class="c h" style="${TH}${num(i)}">${h}</th>`).join("")}</tr>`,
+    ...rows.map((r) => `<tr>${r.map((c, i) => `<td class="c" style="${TD}${num(i)}">${c}</td>`).join("")}</tr>`),
     "</table>",
   ].join("\n");
 }
 
 const heading = (text: string) =>
-  `<h3 style="margin:0 0 8px;font-size:15px;color:#111827;">${text}</h3>`;
+  `<h3 class="t" style="margin:0 0 8px;font-size:15px;color:#111827;">${text}</h3>`;
 
 // Structured events render as tables; anything else (tests, plain bodies) as paragraphs.
 function buildEmailBodySections(payload: NotificationPayload): string[] {
@@ -198,22 +198,30 @@ function buildEmailHtmlBody(payload: NotificationPayload, hasLogo = false): stri
   const t = getServerTranslator();
   const actionUrl = escapeHtml(resolveNotificationLinkUrl(payload));
   const actionLabel = escapeHtml(resolveNotificationLinkLabel(payload));
+  // White badge: the logo stays visible on the dark header.
   const logo = hasLogo
-    ? `<img src="cid:${LOGO_CID}" alt="" width="36" height="36" style="vertical-align:middle;margin-right:12px;border:0;">`
+    ? `<td width="44" style="padding-right:12px;"><img src="cid:${LOGO_CID}" alt="" width="32" height="32" style="display:block;border:0;background:#ffffff;border-radius:6px;padding:4px;"></td>`
     : "";
+  const font = "font-family:Arial,Helvetica,sans-serif;";
 
+  // Attributes (bgcolor, color-scheme) as well as CSS: mobile clients in dark mode drop inline backgrounds.
   return [
-    "<div style=\"background:#f3f4f6;padding:24px 12px;font-family:Arial,Helvetica,sans-serif;line-height:1.5;color:#111827;\">",
-    "<table role=\"presentation\" align=\"center\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;border-collapse:separate;\">",
-    `<tr><td style="background:${BRAND};padding:16px 24px;color:#ffffff;font-size:18px;font-weight:bold;">${logo}${appName}</td></tr>`,
-    "<tr><td style=\"padding:24px;\">",
-    `<p style="margin:0 0 20px;font-size:18px;"><strong>${title}</strong></p>`,
+    "<!DOCTYPE html><html><head><meta charset=\"utf-8\">",
+    "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">",
+    "<meta name=\"color-scheme\" content=\"light dark\"><meta name=\"supported-color-schemes\" content=\"light dark\">",
+    "<style>@media only screen and (max-width:480px){.px{padding-left:16px!important;padding-right:16px!important}.c{padding:6px 8px!important;font-size:13px!important}.h{font-size:11px!important}}@media (prefers-color-scheme:dark){.o{background:#0b0f19!important}.k{background:#161b26!important;color:#f3f4f6!important}.hd{background:#000000!important}.ft{background:#111827!important;color:#9ca3af!important}.h{background:#1f2937!important;color:#9ca3af!important;border-color:#374151!important}.c{border-color:#374151!important}.t{color:#f3f4f6!important}.btn{background:#f3f4f6!important}.btn a{color:#111827!important}}</style>",
+    "</head>",
+    `<body style="margin:0;padding:0;background:#f3f4f6;${font}line-height:1.5;color:#111827;">`,
+    "<table role=\"presentation\" class=\"o\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#f3f4f6\" style=\"background:#f3f4f6;\"><tr><td align=\"center\" style=\"padding:16px 8px;\">",
+    "<table role=\"presentation\" class=\"k\" width=\"640\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#ffffff\" style=\"width:100%;max-width:640px;background:#ffffff;\">",
+    `<tr><td class="px hd" bgcolor="${BRAND}" style="background:${BRAND};padding:16px 24px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr>${logo}<td style="${font}color:#ffffff;font-size:18px;font-weight:bold;">${appName}</td></tr></table></td></tr>`,
+    "<tr><td class=\"px\" style=\"padding:24px;\">",
+    `<p class="t" style="margin:0 0 20px;font-size:18px;"><strong>${title}</strong></p>`,
     ...buildEmailBodySections(payload),
-    `<p style="margin:0;"><a href="${actionUrl}" style="display:inline-block;padding:10px 16px;background:${BRAND};color:#ffffff;text-decoration:none;border-radius:6px;">${actionLabel}</a></p>`,
+    `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td class="btn" bgcolor="${BRAND}" style="background:${BRAND};border-radius:6px;"><a href="${actionUrl}" style="display:inline-block;padding:12px 20px;color:#ffffff;text-decoration:none;${font}font-size:15px;">${actionLabel}</a></td></tr></table>`,
     "</td></tr>",
-    `<tr><td style="padding:12px 24px;background:#f9fafb;color:#6b7280;font-size:12px;">${escapeHtml(t("server.notifications.email.sentBy", { appName: getAppName() }))}</td></tr>`,
-    "</table>",
-    "</div>",
+    `<tr><td class="px ft" bgcolor="#f9fafb" style="padding:12px 24px;background:#f9fafb;color:#6b7280;font-size:12px;">${escapeHtml(t("server.notifications.email.sentBy", { appName: getAppName() }))}</td></tr>`,
+    "</table></td></tr></table></body></html>",
   ].join("\n");
 }
 

@@ -324,7 +324,7 @@ describe("email provider sending", () => {
     expect(html).toContain(">web-01</td>");
     expect(html).toContain(">db&lt;01&gt;</td>");
     expect(html).toContain(">backup-01</td>");
-    expect(html.match(/<table /g)).toHaveLength(3); // layout + 2 data tables
+    expect(html.match(/<th /g)).toHaveLength(5); // 4 update columns + 1 unreachable
     expect(html).toContain("cid:app-logo@ludash");
     expect(sentMail?.attachments?.[0]?.cid).toBe("app-logo@ludash");
   });
